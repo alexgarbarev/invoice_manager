@@ -1,5 +1,43 @@
 # Changelog
 
+## v1.2.0 — 2026-12-05
+
+### Features
+
+- **macOS app identity.** Product name and bundle identifier are now
+  `Invoice Manager` / `com.alexgarbarev.InvoiceManager`; the window got a
+  green title bar (#4A7C59) with a white title, and the startup background
+  matches the app instead of the engine's black flash. **Note:** the new
+  bundle ID means a new sandbox container — export a backup from the old
+  app and import it in the new one (Settings → Backup & Restore).
+- **Invoice folder setting (macOS).** Settings → General: pick (or reset)
+  the folder exported PDFs go to; the choice persists in a JSON store next
+  to the database. Security-scoped bookmarks (flutter_secure_bookmarks, now
+  with SPM support) keep sandbox access across restarts.
+- **Native save dialog for backups (macOS).** file_saver's save dialog hangs
+  on macOS without ever presenting the panel; backup export now goes through
+  a small native NSSavePanel channel, and exported invoices are revealed in
+  Finder after saving.
+
+### Fixes
+
+- **PDF export actually saves on macOS.** Exports silently landed in the
+  invisible sandbox container; they now write to the configured folder (or
+  Downloads), granted by the `files.downloads.read-write` and
+  `files.user-selected.read-write` entitlements — the latter also unblocks
+  file_picker's folder panel, which checks it via SecTask.
+- **Switching invoices no longer flashes a spinner.** The details panel
+  swaps content in place while the new invoice loads.
+- **Web downloads keep their extensions.** Invoice and backup downloads now
+  carry `.pdf` / `.zip`.
+
+### Internal
+
+- `NativeActionsPlugin` (reveal-in-Finder, save dialog), a JSON settings
+  store with conditional imports (the web build stays free of the bookmark
+  plugin's `dart:io` API), and regression tests for export paths,
+  reveal/save channels and bookmark grant/restore/revoke.
+
 ## v1.1.1 — 2026-12-05
 
 - **macOS app icon.** The macOS build ships the project icon (the same one
