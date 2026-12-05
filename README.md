@@ -1,6 +1,7 @@
 # <img src="assets/icons/icon-192x192.png" alt="Invoice Manager Icon" width="30"> [Invoice Manager](https://alexgarbarev.github.io/invoice_manager/)
 
-Simple invoice management app that works locally in your browser. For freelancers, independent
+Simple invoice management app that works locally in your browser or as a native
+macOS app. For freelancers, independent
 contractors, and professionals working
 on contract.
 
@@ -55,8 +56,9 @@ This means:
 - ✅ No discrepancies between old and new invoices
 
 **Sync:**
-If you need to update an invoice with current Contractor/Company/Contract data - use the sync
-button (updates the snapshot).
+If you need to update an invoice with current Contractor/Company/Contract data - press the
+**Refresh** button on the invoice (it appears when the snapshot is outdated) and the snapshot
+is updated in place.
 
 ---
 
@@ -77,11 +79,12 @@ Currently using one PDF template (see screenshot above).
 ### Installation
 
 ```bash
-git clone https://github.com/yourusername/invoice_manager.git
+git clone https://github.com/alexgarbarev/invoice_manager.git
 cd invoice_manager
 flutter pub get
 flutter pub run build_runner build --delete-conflicting-outputs
-flutter run -d chrome
+flutter run -d chrome   # web / PWA
+flutter run -d macos    # native macOS app
 ```
 
 ### Deployment (GitHub Pages)
@@ -92,10 +95,11 @@ flutter run -d chrome
 tool/build_web.sh
 
 # 2. Publish build/web to the gh-pages branch
-dart run github_pages -d build/web
+#    (use `flutter pub run`: a bare `dart run` cannot resolve the flutter sdk deps)
+flutter pub run github_pages -d build/web
 ```
 
-The site updates at `https://<username>.github.io/invoice_manager/` a minute or two later.
+The site updates at `https://alexgarbarev.github.io/invoice_manager/` a minute or two later.
 Installed PWAs pick up the new version on the next online launch.
 
 To test the offline build locally without deploying:
@@ -121,22 +125,48 @@ company, 2 contracts, 2 invoices). Use them to explore the app or delete them to
 
 ## 💾 Import / Export
 
-**Why this matters:** Data is stored in local database (IndexedDB) inside the browser.
+**Why this matters:** data never leaves your machine.
+On web it lives in a local database (IndexedDB) inside the browser; on macOS
+it is a SQLite file inside the app's sandbox container.
 
 ### Export
 
-- Settings → Export Data
-- Downloads ZIP with full backup
+- Settings → Backup & Restore → **Export Backup**
+- Downloads ZIP with full backup (on macOS a native save dialog opens, and
+  the file is revealed in Finder after saving)
 
 ### Import
 
-- Settings → Import Data
+- Settings → Backup & Restore → **Import Backup**
 - Restores data from ZIP
 - ⚠️ **Warning:** replaces all current data!
 
 **What gets exported:**
 
 - Contractors, Companies, Contracts, Invoices
+
+---
+
+## 🖥 macOS App
+
+The same Flutter codebase ships as a native macOS app (Apple Silicon, arm64):
+
+```bash
+tool/build_macos.sh   # builds, ad-hoc signs and zips into build/invoice_manager_macos.zip
+```
+
+- **Signed ad-hoc, not notarized.** On another Mac the first launch is
+  blocked by Gatekeeper: right-click the app → **Open**, or run
+  `xattr -dr com.apple.quarantine "/Applications/Invoice Manager.app"`.
+  Ready-made zips live in [GitHub releases](https://github.com/alexgarbarev/invoice_manager/releases).
+- **Data location:** SQLite file inside the app's sandbox container
+  (`~/Library/Containers/com.alexgarbarev.InvoiceManager`), migrated between
+  installs via Backup & Restore.
+- **Settings → General:** pick the folder exported PDFs go to (default:
+  Downloads). The choice survives restarts thanks to security-scoped
+  bookmarks (`flutter_secure_bookmarks`).
+- **Exported invoices** are revealed in Finder right after saving; backup
+  export uses a native save dialog.
 
 ---
 
@@ -160,6 +190,8 @@ The app supports data import/export via ZIP archive:
 | Provider   | State management  |
 | PDF        | PDF generation    |
 | Archive    | ZIP import/export |
+| file_picker / file_saver | file & folder dialogs |
+| flutter_secure_bookmarks | sandbox access persistence (macOS) |
 
 ---
 
