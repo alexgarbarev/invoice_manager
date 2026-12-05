@@ -77,6 +77,8 @@ class StringTextField extends StatelessWidget {
 }
 
 class DateField extends StatelessWidget {
+  static final _dateFormat = DateFormat('dd MMMM yyyy');
+
   final String label;
   final DateTime value;
   final VoidCallback onTap;
@@ -85,8 +87,6 @@ class DateField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dateFormat = DateFormat('dd MMMM yyyy');
-
     return HoverBuilder(
       builder: (context, isHovering) {
         return FormField(
@@ -103,7 +103,7 @@ class DateField extends StatelessWidget {
                 children: [
                   Expanded(
                     child: Text(
-                      dateFormat.format(value),
+                      _dateFormat.format(value),
 
                       /// Same theme as default for TextFormField
                       style: Theme.of(context).textTheme.bodyLarge,
@@ -188,8 +188,18 @@ class SelectField<T> extends StatelessWidget {
       height: 56,
       child: DropdownButtonFormField(
         initialValue: valueFromItem(selectedValue),
+        // isExpanded + ellipsis keep long item labels (e.g. locale names)
+        // from overflowing the button horizontally in narrow forms.
+        isExpanded: true,
         items: items.map((item) {
-          return DropdownMenuItem(value: valueFromItem(item), child: Text(displayBuilder(item)));
+          return DropdownMenuItem(
+            value: valueFromItem(item),
+            child: Text(
+              displayBuilder(item),
+              overflow: TextOverflow.ellipsis,
+              maxLines: 1,
+            ),
+          );
         }).toList(),
         onChanged: (changed) {
           onChanged?.call(itemFromValue(changed));

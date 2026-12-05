@@ -10,6 +10,8 @@ import 'entity_list_widget.dart';
 import 'entity_row_widget.dart';
 import 'invoice_form_modal.dart';
 
+final _rowDateFormat = DateFormat('dd MMM yyyy');
+
 class InvoiceListPanel extends StatelessWidget {
   final String? selectedInvoiceId;
   final void Function(String? selectedInvoiceId)? onSelect;
@@ -18,7 +20,7 @@ class InvoiceListPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final repo = context.watch<AppRepository>().invoices;
+    final repo = context.read<AppRepository>().invoices;
 
     return EntityListWidget<Invoice>(
       title: 'Invoice',
@@ -51,9 +53,8 @@ class InvoiceListPanel extends StatelessWidget {
           },
           titleBuilder: (invoice) => invoice.displayId,
           descriptionBuilder: (invoice) {
-            final dateFormat = DateFormat('dd MMM yyyy');
             final contract = invoice.contract;
-            return '${dateFormat.format(invoice.date)} • ${contract.displayId}';
+            return '${_rowDateFormat.format(invoice.date)} • ${contract.displayId}';
           },
         );
       },

@@ -4,6 +4,10 @@ import '../repositories/in_memory_repository.dart';
 import 'models.dart';
 
 class Contract implements Identifiable {
+  /// Cached: DateFormat construction is expensive and displayId is called per
+  /// list row and per search keystroke.
+  static final DateFormat _displayIdFormat = DateFormat('dd MMM yyyy');
+
   @override
   final String id;
   final Contractor contractor;
@@ -54,8 +58,7 @@ class Contract implements Identifiable {
   });
 
   String get displayId {
-    final df = DateFormat('dd MMM yyyy');
-    return '${contractor.abbr}-${company.abbr} at ${df.format(date)}';
+    return '${contractor.abbr}-${company.abbr} at ${_displayIdFormat.format(date)}';
   }
 
   String get qtyLabelOrDefault => qtyLabel ?? 'Qty';

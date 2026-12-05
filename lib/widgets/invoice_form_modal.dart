@@ -142,7 +142,7 @@ class _InvoiceFormModalState extends State<InvoiceFormModal> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppRepository>();
+    final provider = context.read<AppRepository>();
 
     return Dialog(
       insetPadding: const EdgeInsets.symmetric(horizontal: 50, vertical: 40),

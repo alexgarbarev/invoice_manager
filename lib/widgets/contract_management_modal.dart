@@ -377,7 +377,9 @@ class _ContractManagementModalState extends State<ContractManagementModal> {
 
   @override
   Widget build(BuildContext context) {
-    final repo = context.watch<AppRepository>();
+    // AppRepository is not a Listenable, so watch() would never fire anyway;
+    // sub-repositories are ChangeNotifiers and are observed by the builders.
+    final repo = context.read<AppRepository>();
 
     return Row(
       children: [

@@ -18,7 +18,7 @@ class InvoiceDetailsPanel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final provider = context.watch<AppRepository>().invoices;
+    final provider = context.read<AppRepository>().invoices;
 
     if (invoiceId == null) {
       return const Center(child: Text('Select an invoice to view details'));

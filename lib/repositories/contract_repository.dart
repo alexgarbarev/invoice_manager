@@ -1,10 +1,12 @@
 import 'package:drift/drift.dart';
 import 'package:flutter/foundation.dart';
+import 'package:invoice_manager/models/company.dart';
+import 'package:invoice_manager/models/contract.dart' as models;
+import 'package:invoice_manager/models/contractor.dart';
 import 'package:invoice_manager/repositories/app_repository.dart';
 
 import '../database/app_database.dart' as db;
 import '../database/app_database.dart' show AppDatabase;
-import '../models/contract.dart' as models;
 import 'company_repository.dart';
 import 'contractor_repository.dart';
 import 'entity_repository.dart';
@@ -21,12 +23,19 @@ class ContractRepository extends ChangeNotifier
   Future<List<models.Contract>> getAll() async {
     final contracts = await _db.select(_db.dbContracts).get();
 
+    // Fetch contractors and companies once and join in memory, instead of
+    // two queries per contract (N+1).
+    final contractorById = {for (final c in await _contractors.getAll()) c.id: c};
+    final companyById = {for (final c in await _companies.getAll()) c.id: c};
+
     final result = <models.Contract>[];
     for (final contract in contracts) {
-      final contractModel = await _toModel(contract);
-      if (contractModel != null) {
-        result.add(contractModel);
+      final contractor = contractorById[contract.contractorId];
+      final company = companyById[contract.companyId];
+      if (contractor == null || company == null) {
+        continue;
       }
+      result.add(_build(contract, contractor, company));
     }
     return result;
   }
@@ -91,6 +100,14 @@ class ContractRepository extends ChangeNotifier
       return null;
     }
 
+    return _build(data, contractor, company);
+  }
+
+  models.Contract _build(
+    db.DbContract data,
+    Contractor contractor,
+    Company company,
+  ) {
     return models.Contract(
       id: data.id,
       contractor: contractor,

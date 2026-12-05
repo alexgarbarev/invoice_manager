@@ -82,7 +82,7 @@ class _ContractorsManagementModalState extends State<ContractorsManagementModal>
 
   @override
   Widget build(BuildContext context) {
-    final repo = context.watch<AppRepository>().contractors;
+    final repo = context.read<AppRepository>().contractors;
     return Row(
       children: [
         Expanded(

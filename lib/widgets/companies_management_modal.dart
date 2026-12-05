@@ -78,7 +78,7 @@ class _CompaniesManagementModalState extends State<CompaniesManagementModal> {
 
   @override
   Widget build(BuildContext context) {
-    final repo = context.watch<AppRepository>().companies;
+    final repo = context.read<AppRepository>().companies;
 
     return Row(
       children: [

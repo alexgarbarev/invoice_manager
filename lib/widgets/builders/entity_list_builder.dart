@@ -36,7 +36,7 @@ class _EntityListBuilderState<T> extends State<EntityListBuilder<T>> {
   @override
   void didUpdateWidget(EntityListBuilder<T> oldWidget) {
     if (oldWidget.repository != widget.repository) {
-      unawaited(reloadEntities());
+      unawaited(reloadEntities(forceLoading: true));
     }
     super.didUpdateWidget(oldWidget);
   }
@@ -56,17 +56,24 @@ class _EntityListBuilderState<T> extends State<EntityListBuilder<T>> {
     );
   }
 
-  Future<void> reloadEntities() async {
-    setState(() {
-      state = EntityBuilderState.loading();
-      entities = null;
-    });
-    try {
-      entities = await widget.repository.getAll();
+  Future<void> reloadEntities({bool forceLoading = false}) async {
+    // Keep showing the previous data while reloading; only flash the loading
+    // state when there is nothing to show yet (or the repository changed).
+    if (forceLoading || entities == null) {
       setState(() {
+        state = EntityBuilderState.loading();
+        entities = null;
+      });
+    }
+    try {
+      final loaded = await widget.repository.getAll();
+      if (!mounted) return;
+      setState(() {
+        entities = loaded;
         state = EntityBuilderState.done();
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() {
         state = EntityBuilderState.failure(e);
       });
