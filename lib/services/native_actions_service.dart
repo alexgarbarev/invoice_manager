@@ -19,6 +19,22 @@ class NativeActionsService {
     }
   }
 
+  /// Opens an email draft for the PDF at [path] with the given subject/body.
+  /// Returns null when the mail app's own composer was opened; otherwise a
+  /// fallback reason (mailto: cannot carry attachments, so the user has to
+  /// attach the PDF manually).
+  static Future<String?> composeEmail({
+    required String path,
+    required String subject,
+    required String body,
+  }) async {
+    return _channel.invokeMethod<String>('composeEmail', {
+      'path': path,
+      'subject': subject,
+      'body': body,
+    });
+  }
+
   /// Shows the native save dialog and writes [bytes] to the chosen location.
   /// Returns the saved path, or null when the user cancels.
   static Future<String?> saveFile({

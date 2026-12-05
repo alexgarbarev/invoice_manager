@@ -21,7 +21,11 @@ class InvoicePdfService {
   /// Generates the invoice PDF and saves it. Returns the path of the saved
   /// file, or null when the user cancels the save dialog.
   /// Saves the invoice PDF and returns the path of the saved file.
-  static Future<String> exportInvoicePdf(Invoice invoice, AppRepository repo) async {
+  static Future<String> exportInvoicePdf(
+    Invoice invoice,
+    AppRepository repo, {
+    bool reveal = true,
+  }) async {
     final pdf = await _generatePdfDocument(invoice, repo);
     final bytes = await pdf.save();
 
@@ -30,7 +34,7 @@ class InvoicePdfService {
       return '${invoice.displayId}.pdf';
     }
 
-    return _savePdfDesktop(bytes, invoice.displayId);
+    return _savePdfDesktop(bytes, invoice.displayId, reveal: reveal);
   }
 
   static Future<pw.Document> _generatePdfDocument(Invoice invoice, AppRepository repo) async {
@@ -406,7 +410,11 @@ class InvoicePdfService {
   /// `com.apple.security.files.downloads.read-write` entitlement; without it
   /// (and without a save dialog) a direct write would land in the invisible
   /// ~/Library/Containers/<bundle>/Data/Documents instead.
-  static Future<String> _savePdfDesktop(Uint8List bytes, String invoiceId) async {
+  static Future<String> _savePdfDesktop(
+    Uint8List bytes,
+    String invoiceId, {
+    bool reveal = true,
+  }) async {
     final configured = settingsStore.invoicesFolder;
     var directory = configured == null ? null : Directory(configured);
     if (directory != null && !await directory.exists()) {
@@ -419,7 +427,7 @@ class InvoicePdfService {
     }
     final file = File('${directory.path}/$invoiceId.pdf');
     await file.writeAsBytes(bytes);
-    if (Platform.isMacOS) {
+    if (reveal && Platform.isMacOS) {
       await NativeActionsService.revealInFinder(file.path);
     }
     return file.path;

@@ -9,7 +9,11 @@ import 'package:provider/provider.dart';
 
 import '../models/models.dart';
 import '../services/invoice_pdf_service.dart';
+import '../services/native_actions_service.dart';
 import 'invoice_form_modal.dart';
+
+/// Guards against duplicate email composers while a draft is being opened.
+bool _emailInFlight = false;
 
 class InvoiceDetailsPanel extends StatelessWidget {
   final String? invoiceId;
@@ -90,6 +94,22 @@ class InvoiceDetailsPanel extends StatelessWidget {
                                 icon: const Icon(Icons.picture_as_pdf),
                                 onPressed: () => _exportPdf(context, invoice),
                                 tooltip: 'Export PDF',
+                              ),
+                              IconButton(
+                                icon: const Icon(Icons.email),
+                                onPressed: () {
+                                  // One draft at a time: the AppleScript round
+                                  // trip can take seconds, and each extra
+                                  // click would open another composer.
+                                  if (_emailInFlight) {
+                                    return;
+                                  }
+                                  _emailInFlight = true;
+                                  _emailInvoice(context, invoice).whenComplete(
+                                    () => _emailInFlight = false,
+                                  );
+                                },
+                                tooltip: 'Email invoice',
                               ),
                               IconButton(
                                 icon: const Icon(Icons.edit),
@@ -423,6 +443,62 @@ class InvoiceDetailsPanel extends StatelessWidget {
         context,
       ).showSnackBar(
         SnackBar(content: Text('Error exporting PDF: $e'), backgroundColor: Colors.red),
+      );
+    }
+  }
+
+  /// Exports the invoice PDF (without revealing it in Finder) and opens an
+  /// email draft with the PDF attached. macOS only: the native channel falls
+  /// back to mailto: with the PDF on the clipboard when Mail.app cannot be
+  /// scripted.
+  Future<void> _emailInvoice(BuildContext context, Invoice invoice) async {
+    try {
+      final savedTo = await InvoicePdfService.exportInvoicePdf(
+        invoice,
+        context.read<AppRepository>(),
+        reveal: false,
+      );
+      if (!context.mounted) return;
+      final dateFormat = DateFormat('dd MMM yyyy');
+      final subject = 'Invoice ${invoice.displayId}';
+      final body = 'Invoice ${invoice.displayId}\n\n'
+          'Date: ${dateFormat.format(invoice.date)}\n'
+          'Due date: ${dateFormat.format(invoice.dueDate)}\n'
+          'Total: ${invoice.totalAmount.toStringAsFixed(2)}\n\n'
+          'Please find the invoice PDF attached.\n\n'
+          '— Sent from Invoice Manager';
+      final fallbackReason = await NativeActionsService.composeEmail(
+        path: savedTo,
+        subject: subject,
+        body: body,
+      );
+      if (!context.mounted) return;
+      final reason = fallbackReason?.contains('::') == true
+          ? fallbackReason!.split('::').last
+          : fallbackReason;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(
+        SnackBar(
+          content: Text(
+            fallbackReason == null
+                ? 'Invoice draft opened in Mail'
+                : 'Mail app unavailable${reason == null ? '' : ' ($reason)'}: '
+                      'mailto draft opened without the attachment; '
+                      'attach manually: $savedTo',
+          ),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(
+        SnackBar(
+          content: Text('Error emailing invoice: $e'),
+          backgroundColor: Colors.red,
+        ),
       );
     }
   }

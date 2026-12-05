@@ -48,6 +48,61 @@ public class NativeActionsPlugin: NSObject, FlutterPlugin {
       }
       NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
       result(nil)
+    case "composeEmail":
+      guard
+        let arguments = call.arguments as? [String: Any],
+        let path = arguments["path"] as? String,
+        let subject = arguments["subject"] as? String,
+        let body = arguments["body"] as? String
+      else {
+        result(
+          FlutterError(
+            code: "invalid_arguments",
+            message: "path, subject and body are required",
+            details: nil
+          )
+        )
+        return
+      }
+      // Apple events are a blocking IPC round trip: keep them off the main
+      // thread so the UI never freezes, and hop back to report the outcome.
+      let startedAt = ProcessInfo.processInfo.systemUptime
+      // Unbuffered: stdout to a redirected file is block-buffered, and the
+      // app stays alive for a long time.
+      func stamp(_ stage: String) {
+        let line = String(
+          format: "composeEmail t=%.2f %@\n",
+          ProcessInfo.processInfo.systemUptime - startedAt,
+          stage
+        )
+        FileHandle.standardOutput.write(line.data(using: .utf8)!)
+      }
+      stamp("entry")
+      DispatchQueue.global(qos: .userInitiated).async {
+        stamp("bg-queue-start")
+        let scriptError = self.composeWithMailApp(
+          path: path,
+          subject: subject,
+          body: body
+        )
+        stamp(scriptError == nil ? "script-ok" : "script-error")
+        DispatchQueue.main.async {
+          stamp("result-dispatch")
+          if scriptError == nil {
+            result(nil)
+          } else if self.composeWithMailto(path: path, subject: subject, body: body) {
+            result("mailto_fallback::\(scriptError!)")
+          } else {
+            result(
+              FlutterError(
+                code: "compose_failed",
+                message: "No mail composer could be opened",
+                details: nil
+              )
+            )
+          }
+        }
+      }
     case "saveFile":
       guard
         let arguments = call.arguments as? [String: Any],
@@ -90,5 +145,85 @@ public class NativeActionsPlugin: NSObject, FlutterPlugin {
     default:
       result(FlutterMethodNotImplemented)
     }
+  }
+
+  /// A sandboxed app cannot let AppleScript auto-launch the target app
+  /// (`tell application "Mail"` fails with "Application isn't running" when
+  /// Mail is not in memory), so start Mail through LaunchServices first and
+  /// wait for it to come up. Runs on a background queue.
+  /// Unbuffered stdout line (redirected stdout is block-buffered).
+  private func nativeLog(_ message: String) {
+    FileHandle.standardOutput.write("\(message)\n".data(using: .utf8)!)
+  }
+
+  private func ensureMailRunning() {
+    // Mail's real bundle id is lowercase; a wrong case makes the running
+    // check always fail and the wait loop spin for its full timeout.
+    let bundleId = "com.apple.mail"
+    guard NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).isEmpty else {
+      nativeLog("composeEmail: mail already running, skip launch")
+      return
+    }
+    nativeLog("composeEmail: mail not running, launching")
+    guard let mailURL = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleId) else {
+      return
+    }
+    NSWorkspace.shared.openApplication(
+      at: mailURL,
+      configuration: NSWorkspace.OpenConfiguration(),
+      completionHandler: nil
+    )
+    for _ in 0..<100 {
+      if !NSRunningApplication.runningApplications(withBundleIdentifier: bundleId).isEmpty {
+        return
+      }
+      usleep(100_000)
+    }
+  }
+
+  /// AppleScript into Mail.app: opens a draft with subject, body and the
+  /// PDF attached. Needs the `com.apple.security.automation.apple-events`
+  /// entitlement plus a one-time TCC consent for controlling Mail.
+  /// Returns nil on success, or the AppleScript error message.
+  private func composeWithMailApp(path: String, subject: String, body: String) -> String? {
+    ensureMailRunning()
+    // No `activate`: bringing Mail forward also raises its viewer window;
+    // the compose window arrives on its own.
+    let source = """
+    tell application "Mail"
+      set newMessage to make new outgoing message with properties {subject:\(appleQuoted(subject)), content:\(appleQuoted(body)), visible:true}
+      tell newMessage
+        make new attachment with properties {file name:(POSIX file \(appleQuoted(path)))}
+      end tell
+    end tell
+    """
+    var error: NSDictionary?
+    NSAppleScript(source: source)?.executeAndReturnError(&error)
+    if let error {
+      nativeLog("composeEmail applescript error: \(error)")
+      return (error[NSAppleScript.errorMessage] as? String) ?? "\(error)"
+    }
+    return nil
+  }
+
+  /// Fallback when Mail.app cannot be scripted: open a mailto: draft with
+  /// subject and body. mailto: cannot carry attachments, so the caller tells
+  /// the user where the PDF is to attach it manually.
+  private func composeWithMailto(path: String, subject: String, body: String) -> Bool {
+    var components = URLComponents()
+    components.scheme = "mailto"
+    components.queryItems = [
+      URLQueryItem(name: "subject", value: subject),
+      URLQueryItem(name: "body", value: body),
+    ]
+    guard let url = components.url else { return false }
+    return NSWorkspace.shared.open(url)
+  }
+
+  private func appleQuoted(_ value: String) -> String {
+    let escaped = value
+      .replacingOccurrences(of: "\\", with: "\\\\")
+      .replacingOccurrences(of: "\"", with: "\\\"")
+    return "\"\(escaped)\""
   }
 }
