@@ -23,6 +23,11 @@ class MainFlutterWindow: NSWindow {
     (Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String) ?? "Invoice Manager"
 
   override func awakeFromNib() {
+    // Persist the user's window size/position across launches: AppKit saves
+    // the frame on resize/move and restores it as soon as the name is set.
+    // Must run before the frame is read below, so the restored frame wins.
+    setFrameAutosaveName("InvoiceManagerMainWindow")
+
     let flutterViewController = FlutterViewController()
     flutterViewController.backgroundColor = Self.startupBackground
     titlebarAppearsTransparent = true
