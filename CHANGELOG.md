@@ -1,5 +1,16 @@
 # Changelog
 
+## v1.1.1 — 2026-12-05
+
+- **macOS app icon.** The macOS build ships the project icon (the same one
+  as the PWA) instead of the default Flutter template icon.
+- **macOS display name.** Dock, menu bar and window title show
+  "Invoice Manager", matching the installed PWA name from the web manifest
+  (was `invoice_manager`).
+- **Version metadata.** The macOS bundle reports the real app version; the
+  v1.1.0 zip reported `1.0.0+1` internally because it was built before the
+  version bump.
+
 ## v1.1.0 — 2026-12-05
 
 ### Features
