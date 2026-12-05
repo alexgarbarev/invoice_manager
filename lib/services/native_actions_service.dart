@@ -23,15 +23,48 @@ class NativeActionsService {
   /// Returns null when the mail app's own composer was opened; otherwise a
   /// fallback reason (mailto: cannot carry attachments, so the user has to
   /// attach the PDF manually).
+  /// Splits a raw recipients string into {name, address} pairs.
+  ///
+  /// Separators: comma or semicolon. A token may carry a display name in
+  /// `Name <email@addr>` form; Mail then shows the name instead of the raw
+  /// address (recipients set via AppleScript never go through Mail's
+  /// autocomplete, so address-book names cannot be resolved automatically).
+  static List<Map<String, String>> parseRecipients(String raw) {
+    final result = <Map<String, String>>[];
+    final pattern = RegExp(r'^(.*?)\s*<([^>]+)>$');
+    for (final part in raw.split(RegExp('[,;]'))) {
+      final token = part.trim();
+      if (token.isEmpty) {
+        continue;
+      }
+      final match = pattern.firstMatch(token);
+      if (match != null) {
+        result.add({
+          'name': match.group(1)!.trim(),
+          'address': match.group(2)!.trim(),
+        });
+      } else {
+        result.add({'name': '', 'address': token});
+      }
+    }
+    return result;
+  }
+
   static Future<String?> composeEmail({
     required String path,
     required String subject,
     required String body,
+    String from = '',
+    String to = '',
+    String cc = '',
   }) async {
     return _channel.invokeMethod<String>('composeEmail', {
       'path': path,
       'subject': subject,
       'body': body,
+      'from': from,
+      'to': parseRecipients(to),
+      'cc': parseRecipients(cc),
     });
   }
 

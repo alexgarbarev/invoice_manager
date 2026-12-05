@@ -7,7 +7,9 @@ import 'package:invoice_manager/repositories/app_repository.dart';
 import 'package:invoice_manager/widgets/builders/entity_one_builder.dart';
 import 'package:provider/provider.dart';
 
+import '../common/settings_store.dart';
 import '../models/models.dart';
+import '../services/email_template.dart';
 import '../services/invoice_pdf_service.dart';
 import '../services/native_actions_service.dart';
 import 'invoice_form_modal.dart';
@@ -459,18 +461,27 @@ class InvoiceDetailsPanel extends StatelessWidget {
         reveal: false,
       );
       if (!context.mounted) return;
-      final dateFormat = DateFormat('dd MMM yyyy');
-      final subject = 'Invoice ${invoice.displayId}';
-      final body = 'Invoice ${invoice.displayId}\n\n'
-          'Date: ${dateFormat.format(invoice.date)}\n'
-          'Due date: ${dateFormat.format(invoice.dueDate)}\n'
-          'Total: ${invoice.totalAmount.toStringAsFixed(2)}\n\n'
-          'Please find the invoice PDF attached.\n\n'
-          '— Sent from Invoice Manager';
+      final vars = EmailTemplate.variablesFor(invoice);
+      final subjectTemplate = settingsStore.emailSubject ?? '';
+      final bodyTemplate = settingsStore.emailBody ?? '';
+      final subject = subjectTemplate.trim().isEmpty
+          ? 'Invoice ${invoice.displayId}'
+          : EmailTemplate.render(subjectTemplate, vars);
+      final body = bodyTemplate.trim().isEmpty
+          ? 'Invoice ${invoice.displayId}\n\n'
+                'Date: ${EmailTemplate.dateFormat.format(invoice.date)}\n'
+                'Due date: ${EmailTemplate.dateFormat.format(invoice.dueDate)}\n'
+                'Total: ${invoice.totalAmount.toStringAsFixed(2)}\n\n'
+                'Please find the invoice PDF attached.\n\n'
+                '— Sent from Invoice Manager'
+          : EmailTemplate.render(bodyTemplate, vars);
       final fallbackReason = await NativeActionsService.composeEmail(
         path: savedTo,
         subject: subject,
         body: body,
+        from: settingsStore.emailFrom ?? '',
+        to: settingsStore.emailTo ?? '',
+        cc: settingsStore.emailCc ?? '',
       );
       if (!context.mounted) return;
       final reason = fallbackReason?.contains('::') == true

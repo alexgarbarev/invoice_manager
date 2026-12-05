@@ -10,6 +10,7 @@ import '../services/native_actions_service.dart';
 import 'companies_management_modal.dart';
 import 'contract_management_modal.dart';
 import 'contractors_management_modal.dart';
+import 'email_template_modal.dart';
 import 'general_settings_modal.dart';
 
 class SettingsModal extends StatefulWidget {
@@ -25,7 +26,7 @@ class _SettingsModalState extends State<SettingsModal> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: kIsWeb ? 4 : 5, vsync: this);
+    _tabController = TabController(length: kIsWeb ? 4 : 6, vsync: this);
   }
 
   @override
@@ -62,6 +63,7 @@ class _SettingsModalState extends State<SettingsModal> with SingleTickerProvider
                           Tab(text: 'Contracts'),
                           Tab(text: 'Companies'),
                           if (!kIsWeb) const Tab(text: 'General'),
+                          if (!kIsWeb) const Tab(text: 'Email Template'),
                         ],
                       ),
                     ),
@@ -217,6 +219,7 @@ class _SettingsModalState extends State<SettingsModal> with SingleTickerProvider
                     const ContractManagementModal(),
                     const CompaniesManagementModal(),
                     if (!kIsWeb) const GeneralSettingsModal(),
+                    if (!kIsWeb) const EmailTemplateModal(),
                   ],
                 ),
               ),

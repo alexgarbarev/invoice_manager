@@ -64,6 +64,9 @@ public class NativeActionsPlugin: NSObject, FlutterPlugin {
         )
         return
       }
+      let fromAddress = arguments["from"] as? String ?? ""
+      let toRecipients = arguments["to"] as? [[String: Any]] ?? []
+      let ccRecipients = arguments["cc"] as? [[String: Any]] ?? []
       // Apple events are a blocking IPC round trip: keep them off the main
       // thread so the UI never freezes, and hop back to report the outcome.
       let startedAt = ProcessInfo.processInfo.systemUptime
@@ -83,14 +86,23 @@ public class NativeActionsPlugin: NSObject, FlutterPlugin {
         let scriptError = self.composeWithMailApp(
           path: path,
           subject: subject,
-          body: body
+          body: body,
+          from: fromAddress,
+          to: toRecipients,
+          cc: ccRecipients
         )
         stamp(scriptError == nil ? "script-ok" : "script-error")
         DispatchQueue.main.async {
           stamp("result-dispatch")
           if scriptError == nil {
             result(nil)
-          } else if self.composeWithMailto(path: path, subject: subject, body: body) {
+          } else if self.composeWithMailto(
+            path: path,
+            subject: subject,
+            body: body,
+            to: toRecipients,
+            cc: ccRecipients
+          ) {
             result("mailto_fallback::\(scriptError!)")
           } else {
             result(
@@ -185,15 +197,28 @@ public class NativeActionsPlugin: NSObject, FlutterPlugin {
   /// PDF attached. Needs the `com.apple.security.automation.apple-events`
   /// entitlement plus a one-time TCC consent for controlling Mail.
   /// Returns nil on success, or the AppleScript error message.
-  private func composeWithMailApp(path: String, subject: String, body: String) -> String? {
+  private func composeWithMailApp(
+    path: String,
+    subject: String,
+    body: String,
+    from: String,
+    to: [[String: Any]],
+    cc: [[String: Any]]
+  ) -> String? {
     ensureMailRunning()
     // No `activate`: bringing Mail forward also raises its viewer window;
     // the compose window arrives on its own.
+    // `sender` picks the identity when Mail has several accounts.
+    let senderProperty =
+      from.isEmpty ? "" : "sender:\(appleQuoted(from)), "
+    let recipients =
+      recipientLines(kind: "to", recipients: to)
+      + recipientLines(kind: "cc", recipients: cc)
     let source = """
     tell application "Mail"
-      set newMessage to make new outgoing message with properties {subject:\(appleQuoted(subject)), content:\(appleQuoted(body)), visible:true}
+      set newMessage to make new outgoing message with properties {\(senderProperty)subject:\(appleQuoted(subject)), content:\(appleQuoted(body)), visible:true}
       tell newMessage
-        make new attachment with properties {file name:(POSIX file \(appleQuoted(path)))}
+    \(recipients)      make new attachment with properties {file name:(POSIX file \(appleQuoted(path)))}
       end tell
     end tell
     """
@@ -209,13 +234,54 @@ public class NativeActionsPlugin: NSObject, FlutterPlugin {
   /// Fallback when Mail.app cannot be scripted: open a mailto: draft with
   /// subject and body. mailto: cannot carry attachments, so the caller tells
   /// the user where the PDF is to attach it manually.
-  private func composeWithMailto(path: String, subject: String, body: String) -> Bool {
+  /// One `make new <kind> recipient` line per parsed recipient, so several
+  /// addresses become separate recipient chips instead of one glued string.
+  private func recipientLines(
+    kind: String,
+    recipients: [[String: Any]]
+  ) -> String {
+    var lines = ""
+    for recipient in recipients {
+      let address = recipient["address"] as? String ?? ""
+      let name = recipient["name"] as? String ?? ""
+      if address.isEmpty {
+        continue
+      }
+      let properties = name.isEmpty
+        ? "{address:\(appleQuoted(address))}"
+        : "{name:\(appleQuoted(name)), address:\(appleQuoted(address))}"
+      lines +=
+        "      make new \(kind) recipient at end of \(kind) recipients with properties \(properties)\n"
+    }
+    return lines
+  }
+
+  private func composeWithMailto(
+    path: String,
+    subject: String,
+    body: String,
+    to: [[String: Any]],
+    cc: [[String: Any]]
+  ) -> Bool {
+    // mailto: takes a plain comma-separated address list (no display names).
+    func addresses(_ recipients: [[String: Any]]) -> String {
+      recipients
+        .map { $0["address"] as? String ?? "" }
+        .filter { !$0.isEmpty }
+        .joined(separator: ",")
+    }
     var components = URLComponents()
     components.scheme = "mailto"
-    components.queryItems = [
+    components.path = addresses(to)
+    var queryItems = [
       URLQueryItem(name: "subject", value: subject),
       URLQueryItem(name: "body", value: body),
     ]
+    let ccAddresses = addresses(cc)
+    if !ccAddresses.isEmpty {
+      queryItems.append(URLQueryItem(name: "cc", value: ccAddresses))
+    }
+    components.queryItems = queryItems
     guard let url = components.url else { return false }
     return NSWorkspace.shared.open(url)
   }
