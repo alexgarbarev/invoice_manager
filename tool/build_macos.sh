@@ -17,7 +17,7 @@ cd "$(dirname "$0")/.."
 
 flutter build macos --release "$@"
 
-APP="build/macos/Build/Products/Release/invoice_manager.app"
+APP="build/macos/Build/Products/Release/Invoice Manager.app"
 ENTITLEMENTS="macos/Runner/Release.entitlements"
 
 # Re-sign ad-hoc inside-out so the result is deterministic regardless of any
