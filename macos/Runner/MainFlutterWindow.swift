@@ -34,6 +34,9 @@ class MainFlutterWindow: NSWindow {
     self.setFrame(windowFrame, display: true)
 
     RegisterGeneratedPlugins(registry: flutterViewController)
+    NativeActionsPlugin.register(
+      with: flutterViewController.registrar(forPlugin: "NativeActionsPlugin")
+    )
 
     super.awakeFromNib()
 

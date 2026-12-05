@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:provider/provider.dart';
 
+import 'common/invoice_bookmarks.dart';
+import 'common/settings_store.dart';
 import 'repositories/repositories.dart';
 import 'screens/home_screen.dart';
 
@@ -11,6 +13,8 @@ void main() async {
   final repo = AppRepository();
   initializeDateFormatting();
   await SeedDataRepository(repo).seed();
+  await settingsStore.load();
+  await InvoiceBookmarks.restoreAccess();
   runApp(MyApp(repo: repo));
 }
 

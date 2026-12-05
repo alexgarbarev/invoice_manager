@@ -404,13 +404,16 @@ class InvoiceDetailsPanel extends StatelessWidget {
 
   Future<void> _exportPdf(BuildContext context, Invoice invoice) async {
     try {
-      await InvoicePdfService.exportInvoicePdf(invoice, context.read<AppRepository>());
+      final savedTo = await InvoicePdfService.exportInvoicePdf(
+        invoice,
+        context.read<AppRepository>(),
+      );
       if (!context.mounted) return;
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(
         SnackBar(
-          content: Text('PDF downloaded: ${invoice.displayId}.pdf'),
+          content: Text('PDF saved: $savedTo'),
           backgroundColor: Colors.green,
         ),
       );

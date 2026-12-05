@@ -24,7 +24,6 @@ class EntityOneBuilder<T> extends StatefulWidget {
 class _EntityOneBuilderState<T> extends State<EntityOneBuilder<T>> {
   EntityBuilderState state = EntityBuilderState.done();
   T? entity;
-  String? _loadedEntityId;
 
   @override
   void initState() {
@@ -53,12 +52,12 @@ class _EntityOneBuilderState<T> extends State<EntityOneBuilder<T>> {
   }
 
   Future<void> reloadEntity() async {
-    // Keep showing the previously loaded entity while reloading (e.g. after a
-    // repository notification), so the panel doesn't flash a spinner. When the
-    // requested entity itself changes, there is nothing valid to show, so reset.
-    final isReloadingSameEntity =
-        _loadedEntityId == widget.entityId && entity != null;
-    if (!isReloadingSameEntity) {
+    // Keep showing the previously loaded entity while (re)loading — both after
+    // a repository notification and when the requested id changes — so the
+    // panel swaps content in place instead of flashing a spinner. Only the
+    // very first load (nothing valid on screen yet) shows the spinner.
+    final hasContentToShow = entity != null && state.isDone;
+    if (!hasContentToShow) {
       setState(() {
         state = EntityBuilderState.loading();
         entity = null;
@@ -67,7 +66,6 @@ class _EntityOneBuilderState<T> extends State<EntityOneBuilder<T>> {
     try {
       final loaded = await widget.repository.getById(widget.entityId);
       if (!mounted) return;
-      _loadedEntityId = widget.entityId;
       setState(() {
         entity = loaded;
         state = EntityBuilderState.done();

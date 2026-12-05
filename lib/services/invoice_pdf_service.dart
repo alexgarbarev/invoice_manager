@@ -6,24 +6,31 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
-import 'package:path_provider/path_provider.dart';
+import 'package:path_provider/path_provider.dart' show getDownloadsDirectory;
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+
+import '../common/settings_store.dart';
+import 'native_actions_service.dart';
 
 import '../models/models.dart';
 import '../repositories/app_repository.dart';
 import 'markdown_pdf_builder.dart';
 
 class InvoicePdfService {
-  static Future<void> exportInvoicePdf(Invoice invoice, AppRepository repo) async {
+  /// Generates the invoice PDF and saves it. Returns the path of the saved
+  /// file, or null when the user cancels the save dialog.
+  /// Saves the invoice PDF and returns the path of the saved file.
+  static Future<String> exportInvoicePdf(Invoice invoice, AppRepository repo) async {
     final pdf = await _generatePdfDocument(invoice, repo);
     final bytes = await pdf.save();
 
     if (kIsWeb) {
       await _savePdfWeb(bytes, invoice.displayId);
-    } else {
-      await _savePdfDesktop(bytes, invoice.id);
+      return '${invoice.displayId}.pdf';
     }
+
+    return _savePdfDesktop(bytes, invoice.displayId);
   }
 
   static Future<pw.Document> _generatePdfDocument(Invoice invoice, AppRepository repo) async {
@@ -384,13 +391,37 @@ class InvoicePdfService {
   }
 
   static Future<void> _savePdfWeb(Uint8List bytes, String invoiceId) async {
-    await FileSaver.instance.saveFile(name: invoiceId, bytes: bytes, mimeType: MimeType.pdf);
+    await FileSaver.instance.saveFile(
+      name: invoiceId,
+      bytes: bytes,
+      fileExtension: 'pdf',
+      mimeType: MimeType.pdf,
+    );
   }
 
-  static Future<void> _savePdfDesktop(Uint8List bytes, String invoiceId) async {
-    final directory = await getApplicationDocumentsDirectory();
-    final fileName = '$invoiceId.pdf';
-    final file = File('${directory.path}/$fileName');
+  /// Desktop writes straight into the configured invoice folder, falling back
+  /// to the user's Downloads folder.
+  ///
+  /// The sandbox grants access to Downloads via the
+  /// `com.apple.security.files.downloads.read-write` entitlement; without it
+  /// (and without a save dialog) a direct write would land in the invisible
+  /// ~/Library/Containers/<bundle>/Data/Documents instead.
+  static Future<String> _savePdfDesktop(Uint8List bytes, String invoiceId) async {
+    final configured = settingsStore.invoicesFolder;
+    var directory = configured == null ? null : Directory(configured);
+    if (directory != null && !await directory.exists()) {
+      // The configured folder disappeared; fall back to Downloads.
+      directory = null;
+    }
+    directory ??= await getDownloadsDirectory();
+    if (directory == null) {
+      throw Exception('Downloads directory is not available');
+    }
+    final file = File('${directory.path}/$invoiceId.pdf');
     await file.writeAsBytes(bytes);
+    if (Platform.isMacOS) {
+      await NativeActionsService.revealInFinder(file.path);
+    }
+    return file.path;
   }
 }

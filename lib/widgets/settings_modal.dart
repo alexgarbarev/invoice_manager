@@ -1,13 +1,16 @@
 import 'package:file_picker/file_picker.dart';
 import 'package:file_saver/file_saver.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:invoice_manager/repositories/app_repository.dart';
 import 'package:provider/provider.dart';
 
 import '../services/backup_service.dart';
+import '../services/native_actions_service.dart';
 import 'companies_management_modal.dart';
 import 'contract_management_modal.dart';
 import 'contractors_management_modal.dart';
+import 'general_settings_modal.dart';
 
 class SettingsModal extends StatefulWidget {
   const SettingsModal({super.key});
@@ -22,7 +25,7 @@ class _SettingsModalState extends State<SettingsModal> with SingleTickerProvider
   @override
   void initState() {
     super.initState();
-    _tabController = TabController(length: 4, vsync: this);
+    _tabController = TabController(length: kIsWeb ? 4 : 5, vsync: this);
   }
 
   @override
@@ -53,11 +56,12 @@ class _SettingsModalState extends State<SettingsModal> with SingleTickerProvider
                       child: TabBar(
                         controller: _tabController,
                         labelStyle: const TextStyle(fontWeight: FontWeight.w600),
-                        tabs: const [
+                        tabs: [
                           Tab(text: 'Backup & Restore'),
                           Tab(text: 'Contractors'),
                           Tab(text: 'Contracts'),
                           Tab(text: 'Companies'),
+                          if (!kIsWeb) const Tab(text: 'General'),
                         ],
                       ),
                     ),
@@ -100,14 +104,46 @@ class _SettingsModalState extends State<SettingsModal> with SingleTickerProvider
                                     );
                                     final zipData = await backupService.exportToZip();
                                     final timestamp = DateTime.now().millisecondsSinceEpoch;
-                                    await FileSaver.instance.saveFile(
-                                      name: 'invoice_manager_backup_$timestamp',
-                                      bytes: zipData,
-                                      mimeType: MimeType.zip,
-                                    );
+                                    String? savedTo;
+                                    if (kIsWeb) {
+                                      await FileSaver.instance.saveFile(
+                                        name: 'invoice_manager_backup_$timestamp',
+                                        bytes: zipData,
+                                        mimeType: MimeType.zip,
+                                      );
+                                      savedTo = 'invoice_manager_backup_$timestamp.zip';
+                                    } else {
+                                      // Desktop: native save dialog. file_saver's
+                                      // dialog hangs on macOS, so we draw our own.
+                                      try {
+                                        savedTo = await NativeActionsService.saveFile(
+                                          name: 'invoice_manager_backup_$timestamp.zip',
+                                          bytes: zipData,
+                                        );
+                                      } catch (e) {
+                                        if (context.mounted) {
+                                          ScaffoldMessenger.of(context).showSnackBar(
+                                            SnackBar(
+                                              content: Text('Error exporting backup: $e'),
+                                              backgroundColor: Colors.red,
+                                            ),
+                                          );
+                                        }
+                                        return;
+                                      }
+                                      if (savedTo == null) {
+                                        return; // User cancelled.
+                                      }
+                                    }
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Data exported successfully')),
+                                        SnackBar(
+                                          content: Text(
+                                            kIsWeb
+                                                ? 'Data exported successfully'
+                                                : 'Data exported to $savedTo',
+                                          ),
+                                        ),
                                       );
                                     }
                                   },
@@ -172,6 +208,7 @@ class _SettingsModalState extends State<SettingsModal> with SingleTickerProvider
                     const ContractorsManagementModal(),
                     const ContractManagementModal(),
                     const CompaniesManagementModal(),
+                    if (!kIsWeb) const GeneralSettingsModal(),
                   ],
                 ),
               ),
