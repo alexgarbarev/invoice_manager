@@ -21,6 +21,9 @@ part 'app_database.g.dart';
 class AppDatabase extends _$AppDatabase {
   AppDatabase() : super(_openConnection());
 
+  /// In-memory database for tests; not available on web.
+  AppDatabase.inMemory() : super(platform.memoryConnection());
+
   @override
   int get schemaVersion => 2;
 

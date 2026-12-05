@@ -16,3 +16,8 @@ LazyDatabase nativeDatabase(String dbPath) {
 LazyDatabase customNativeDatabase(QueryExecutor executor) {
   return LazyDatabase(() => executor);
 }
+
+// In-memory database for tests.
+QueryExecutor memoryConnection() {
+  return NativeDatabase.memory();
+}

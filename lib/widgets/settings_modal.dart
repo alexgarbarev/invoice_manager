@@ -165,20 +165,28 @@ class _SettingsModalState extends State<SettingsModal> with SingleTickerProvider
                                       type: FileType.custom,
                                       allowedExtensions: ['zip'],
                                     );
-                                    print('selected ${result.length}');
                                     if (result.isNotEmpty) {
                                       final appRepo = context.read<AppRepository>();
                                       final backupService = BackupService(appRepo.database);
                                       final bytes = await result.first.readAsBytes();
-                                      await backupService.importData(bytes);
-                                      print('Import completed');
+                                      final summary = await backupService.importData(bytes);
 
                                       appRepo.notifyAfterImport();
 
                                       if (context.mounted) {
                                         ScaffoldMessenger.of(context).showSnackBar(
-                                          const SnackBar(
-                                            content: Text('Data imported successfully'),
+                                          SnackBar(
+                                            content: Text(
+                                              summary.errors > 0
+                                                  ? 'Imported with errors: ${summary.invoices} '
+                                                        'invoices, ${summary.items} items, '
+                                                        '${summary.errors} failed'
+                                                  : 'Data imported: ${summary.invoices} invoices, '
+                                                        '${summary.items} items',
+                                            ),
+                                            backgroundColor: summary.errors > 0
+                                                ? Colors.red
+                                                : null,
                                           ),
                                         );
                                       }

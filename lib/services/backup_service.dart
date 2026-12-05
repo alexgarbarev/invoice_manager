@@ -157,7 +157,7 @@ class BackupService {
     return zipEncoder.encode(archive) as Uint8List;
   }
 
-  Future<void> importData(Uint8List zipData) async {
+  Future<BackupImportSummary> importData(Uint8List zipData) async {
     print('Start importing ${zipData.length} bytes');
     final decoder = ZipDecoder();
     final archive = decoder.decodeBytes(zipData);
@@ -324,9 +324,12 @@ class BackupService {
                         ? Value(map['period'] as String)
                         : const Value<String>.absent(),
                     quantity: Value((map['quantity'] as num).toDouble()),
-                    price: Value(map['price'] as double),
+                    // num, not double: older backups (and sqlite INTEGER
+                    // columns) encode whole numbers as int literals like 6000,
+                    // and `as double` would throw and silently drop the item.
+                    price: Value((map['price'] as num).toDouble()),
                     amount: map['amount'] != null
-                        ? Value(map['amount'] as double)
+                        ? Value((map['amount'] as num).toDouble())
                         : const Value<double>.absent(),
                   ),
                   mode: InsertMode.insertOrReplace,
@@ -350,5 +353,34 @@ class BackupService {
     print('  Invoices: $invoicesImported');
     print('  Invoice Items: $invoiceItemsImported');
     print('  Errors: $errors');
+
+    return BackupImportSummary(
+      contractors: contractorsImported,
+      companies: companiesImported,
+      contracts: contractsImported,
+      invoices: invoicesImported,
+      items: invoiceItemsImported,
+      errors: errors,
+    );
   }
+}
+
+/// What [BackupService.importData] actually wrote, so the UI can report
+/// failures instead of swallowing them.
+class BackupImportSummary {
+  final int contractors;
+  final int companies;
+  final int contracts;
+  final int invoices;
+  final int items;
+  final int errors;
+
+  const BackupImportSummary({
+    required this.contractors,
+    required this.companies,
+    required this.contracts,
+    required this.invoices,
+    required this.items,
+    required this.errors,
+  });
 }
