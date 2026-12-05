@@ -1,5 +1,35 @@
 # Changelog
 
+## v1.3.0 — 2026-12-05
+
+### Features
+
+- **Email an invoice from the app (macOS).** A new Email button on the
+  invoice panel exports the PDF and opens a Mail.app draft with the PDF
+  attached; subject and body come from an editable template. Falls back to
+  a mailto draft (without the attachment) when Mail.app cannot be
+  scripted.
+- **Settings → Email Template screen (macOS).** TO, CC, From, Subject and
+  Body fields plus a selectable legend of placeholders, in a scrollable
+  column. Placeholders ({{invoiceId}}, {{date}}, {{dueDate}}, {{total}},
+  {{period}}, {{contractor}}, {{company}}) render into Subject and Body;
+  TO/CC accept several recipients and the `Name <email>` form; From picks
+  the sender identity when Mail has several accounts.
+
+### Fixes
+
+- **Backup import no longer drops invoice items.** Whole-number amounts
+  arrive as int literals; the `as double` cast threw and the items were
+  silently skipped, leaving imported invoices with zero rows. The import
+  now accepts any numeric encoding and the snackbar reports counts and
+  errors.
+- **macOS window size and position survive relaunches.**
+
+### Internal
+
+- Regression tests for backup import, template rendering, period rules
+  and recipient parsing.
+
 ## v1.2.0 — 2026-12-05
 
 ### Features
