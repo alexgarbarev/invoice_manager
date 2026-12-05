@@ -1,6 +1,6 @@
 'use strict';
 
-const CACHE_NAME = 'invoice-manager-b592c461483b0b50';
+const CACHE_NAME = 'invoice-manager-9c769a3d520f7308';
 const RESOURCES = [
   "./",
   "apple-touch-icon-114x114.png",
